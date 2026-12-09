@@ -4,7 +4,7 @@ All notable changes to Xi Qwen are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versioning follows [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.7.0] — 2026-12-09
 
 ### Added
 

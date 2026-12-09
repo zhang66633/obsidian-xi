@@ -74,6 +74,23 @@ UI strings are fully bilingual — switch in the sidebar header or in settings (
   preview first.
 - No files outside the vault are accessed.
 
+## What's new in 0.7.0
+
+- **Web research in Chat (opt-in)**: a per-session “Web” toggle next to the context scope.
+  When on, Xi condenses your question + current note into a search query, searches via
+  **Tavily / Bocha / DeepSeek Search** (your own API key, configured in a new settings group),
+  and answers with clickable `[W1]` web-source cards (index badge, two-line title, hostname).
+  Only the generated query leaves your machine to the search provider — never note content.
+  Missing key, search failure, or zero results degrade gracefully to a normal answer.
+- **Reviewed writing**: every assistant answer can be inserted at the cursor of the current
+  note or saved as a research note (`xi-web-*.md` with `created` / `source` / `web_sources`
+  frontmatter and a backlink). Both open an editable preview first — nothing is written silently.
+- Web sources and the toggle state survive restarts (session store, old files stay compatible).
+- Fixes: the web toggle unlocks immediately when the search key is entered; hot-reload no
+  longer renders an empty session over restored history.
+- 188 unit tests, lint clean, on-device smoke via Obsidian CLI (search → sources → insert →
+  save → restart → failure degradation).
+
 ## What's new in 0.6.0
 
 - **Organize is no longer a row of bare buttons**: an index health banner shows notes/chunks/vectors
