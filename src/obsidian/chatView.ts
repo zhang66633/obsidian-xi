@@ -352,7 +352,7 @@ export class ChatView extends ItemView {
   }
 
   /** 联网开关的视觉状态：未配搜索 key 时禁用（双保险，onSend 里还会再查一次） */
-  private syncWebToggle(): void {
+  syncWebToggle(): void {
     const btn = this.webToggleBtn;
     if (!btn) return;
     const hasKey = this.plugin.settings.searchApiKey.trim() !== "";

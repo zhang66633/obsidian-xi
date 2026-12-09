@@ -216,6 +216,13 @@ export default class LingxiPlugin extends Plugin {
     if (key === "excludeFolders") this.indexer?.invalidateVocabulary();
   }
 
+  /** 搜索 key 在设置页变更时，同步已打开侧边栏的「联网」开关禁用态 */
+  refreshWebToggles(): void {
+    for (const leaf of this.app.workspace.getLeavesOfType(CHAT_VIEW_TYPE)) {
+      if (leaf.view instanceof ChatView) leaf.view.syncWebToggle();
+    }
+  }
+
   /** 立即落盘（控制在用户显式操作/卸载时；文本输入走 debounce） */
   async saveSettings(): Promise<void> {
     if (this.settingsSaveTimer !== null) {

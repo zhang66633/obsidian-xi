@@ -167,6 +167,7 @@ export class LingxiSettingTab extends PluginSettingTab {
                 text.onChange((value) => {
                   this.plugin.settings.searchApiKey = value.trim();
                   this.plugin.saveSettingsDebounced();
+                  this.plugin.refreshWebToggles();
                 });
               });
               setting.addExtraButton((btn) => {
