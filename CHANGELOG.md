@@ -22,7 +22,10 @@ versioning follows [Semantic Versioning](https://semver.org/).
 
 - New core modules `webSearch` / `searchQuery` / `webNote` (transport-injected, unit-tested);
   session store persists and sanitizes web metadata, old `sessions.json` stays compatible
-  (151 → 185 tests). Decision record D17.
+  (151 → 188 tests). Decision record D17.
+- Fixed: web toggle now unlocks immediately when the search key is entered in settings;
+  view registration moved after session restore so hot-reload cannot render (or persist)
+  an empty session over restored history.
 
 ## [0.6.0] — 2026-10-31
 

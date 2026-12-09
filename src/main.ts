@@ -50,7 +50,6 @@ export default class LingxiPlugin extends Plugin {
     this.settings = mergeSettings(await this.loadData());
     this.i18n = new I18n(resolveLang(this.settings.language, this.getObsidianLocale()));
 
-    this.registerView(CHAT_VIEW_TYPE, (leaf) => new ChatView(leaf, this));
     this.addSettingTab(new LingxiSettingTab(this.app, this));
 
     // 注意：addRibbonIcon 的图标 id 必须是 lucide 真实存在的，无效 id 会直接抛异常
@@ -123,6 +122,10 @@ export default class LingxiPlugin extends Plugin {
     );
     await this.sessions.restore();
     this.sessions.ensureActive();
+
+    // 视图注册必须在会话恢复之后：热重载时 Obsidian 会立即重建已打开的视图，
+    // 若先注册，视图会渲染空会话，甚至把空会话写盘盖掉历史（真机冒烟实测）
+    this.registerView(CHAT_VIEW_TYPE, (leaf) => new ChatView(leaf, this));
 
     // 文件变动 → 防抖 3 秒增量同步（打字过程中不触发；mtime 未变的文件不重读）
     const onVaultChange = (_file: TAbstractFile) => {
