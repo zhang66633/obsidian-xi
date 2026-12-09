@@ -140,6 +140,62 @@ export class LingxiSettingTab extends PluginSettingTab {
       },
       {
         type: "group",
+        heading: t("settings.group.webSearch"),
+        items: [
+          {
+            name: t("settings.searchProvider"),
+            desc: t("settings.searchProvider.desc"),
+            control: {
+              type: "dropdown",
+              key: "searchProvider",
+              defaultValue: "tavily",
+              options: {
+                tavily: "Tavily",
+                bocha: "博查 Bocha",
+              },
+            },
+          },
+          {
+            name: t("settings.searchApiKey"),
+            desc: t("settings.searchApiKey.desc"),
+            render: (setting) => {
+              setting.addText((text) => {
+                text.inputEl.type = "password";
+                text.inputEl.autocomplete = "off";
+                text.setValue(this.plugin.settings.searchApiKey);
+                text.onChange((value) => {
+                  this.plugin.settings.searchApiKey = value.trim();
+                  this.plugin.saveSettingsDebounced();
+                });
+              });
+              setting.addExtraButton((btn) => {
+                btn.setIcon("eye");
+                btn.setTooltip(t("settings.searchApiKey.show"));
+                btn.onClick(() => {
+                  const input = setting.controlEl.querySelector("input");
+                  if (!(input instanceof HTMLInputElement)) return;
+                  const show = input.type === "password";
+                  input.type = show ? "text" : "password";
+                  btn.setTooltip(show ? t("settings.searchApiKey.hide") : t("settings.searchApiKey.show"));
+                });
+              });
+            },
+          },
+          {
+            name: t("settings.searchResultCount"),
+            desc: t("settings.searchResultCount.desc"),
+            control: {
+              type: "number",
+              key: "searchResultCount",
+              min: limits.searchResultCount.min,
+              max: limits.searchResultCount.max,
+              step: 1,
+            },
+          },
+        ],
+      },
+      {
+        type: "group",
         heading: t("settings.group.budget"),
         items: [
           {

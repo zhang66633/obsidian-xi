@@ -166,6 +166,91 @@ describe("sessionLabel", () => {
   });
 });
 
+describe("SessionStore 联网搜索元数据", () => {
+  const webMeta = {
+    query: "注意力 训练",
+    provider: "bocha" as const,
+    sources: [{ index: 1, title: "文章", url: "https://a" }],
+  };
+
+  it("setWebEnabled：会话级开关并落盘", async () => {
+    const { store, persist } = makeStore();
+    const s = store.ensureActive();
+    expect(store.setWebEnabled(s.id, true)).toBe(true);
+    expect(store.active?.webEnabled).toBe(true);
+    expect(store.setWebEnabled("不存在", true)).toBe(false);
+    await store.flush();
+    expect(persist.mock.calls.at(-1)?.[0].sessions[0]?.webEnabled).toBe(true);
+  });
+
+  it("restore：旧格式（无 web/webEnabled）正常恢复", async () => {
+    const { store, setStored } = makeStore();
+    setStored(
+      JSON.stringify({
+        version: 1,
+        activeId: "x1",
+        sessions: [{ id: "x1", title: "旧", createdAt: 1, updatedAt: 2, contextMode: "note", messages: [user("旧消息")] }],
+      }),
+    );
+    await store.restore();
+    expect(store.active?.messages[0]?.content).toBe("旧消息");
+    expect(store.active?.messages[0]?.web).toBeUndefined();
+    expect(store.active?.webEnabled).toBe(false);
+  });
+
+  it("restore：web 元数据往返保留，畸形项消毒", async () => {
+    const { store, setStored } = makeStore();
+    setStored(
+      JSON.stringify({
+        version: 1,
+        activeId: "x1",
+        sessions: [
+          {
+            id: "x1",
+            title: "t",
+            createdAt: 1,
+            updatedAt: 2,
+            contextMode: "note",
+            webEnabled: true,
+            messages: [
+              {
+                role: "assistant",
+                content: "回答",
+                web: {
+                  query: "q",
+                  provider: "bocha",
+                  sources: [{ index: 1, title: "T", url: "https://a" }, { title: 123, url: "x" }, "junk"],
+                  error: "超时",
+                },
+              },
+              { role: "assistant", content: "另一条", web: { query: 42 } },
+            ],
+          },
+        ],
+      }),
+    );
+    await store.restore();
+    const web = store.active?.messages[0]?.web;
+    expect(web?.query).toBe("q");
+    expect(web?.provider).toBe("bocha");
+    expect(web?.sources).toEqual([{ index: 1, title: "T", url: "https://a" }]);
+    expect(web?.error).toBe("超时");
+    expect(store.active?.messages[1]?.web).toBeUndefined();
+    expect(store.active?.webEnabled).toBe(true);
+  });
+
+  it("snapshot：web 深拷贝，落盘后改内存不污染快照", async () => {
+    const { store, persist } = makeStore();
+    const s = store.ensureActive();
+    store.append(s.id, { role: "assistant", content: "回答", web: { ...webMeta, sources: [...webMeta.sources] } });
+    await store.flush();
+    const snapshot = persist.mock.calls.at(-1)?.[0];
+    const live = store.active?.messages[0]?.web;
+    if (live) live.sources[0]!.title = "改了";
+    expect(snapshot?.sessions[0]?.messages[0]?.web?.sources[0]?.title).toBe("文章");
+  });
+});
+
 describe("SessionStore 写入串行化（0.5.0）", () => {
   it("先发起的慢写入不会覆盖后发起的新快照", async () => {
     const writes: string[] = [];

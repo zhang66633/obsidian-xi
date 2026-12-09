@@ -207,6 +207,68 @@
   border-color: var(--interactive-accent);
 }
 
+/* 联网搜索 */
+.lingxi-web-toggle {
+  border: 1px solid var(--background-modifier-border);
+  background: var(--background-primary);
+  color: var(--text-muted);
+  border-radius: 999px;
+  padding: 2px 10px;
+  font-size: var(--font-ui-smallest);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.lingxi-web-toggle.is-active {
+  color: var(--text-on-accent);
+  background: var(--interactive-accent);
+  border-color: var(--interactive-accent);
+}
+
+.lingxi-web-toggle:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.lingxi-web-meta {
+  margin-top: 8px;
+  padding-top: 6px;
+  border-top: 1px dashed var(--background-modifier-border);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.lingxi-web-query {
+  font-size: var(--font-ui-smallest);
+  color: var(--text-muted);
+}
+
+.lingxi-web-sources {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.lingxi-web-source {
+  text-align: left;
+  border: 1px solid var(--background-modifier-border);
+  background: var(--background-primary);
+  color: var(--text-muted);
+  border-radius: 6px;
+  padding: 3px 8px;
+  font-size: var(--font-ui-smallest);
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lingxi-web-source:hover {
+  color: var(--text-normal);
+  border-color: var(--interactive-accent);
+}
+
 /* 会话栏 */
 .lingxi-session-bar {
   display: flex;

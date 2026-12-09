@@ -10,6 +10,7 @@
 
 import type { ChatMessage } from "./llm";
 import type { Citation } from "./rag";
+import type { WebSearchMeta, WebSource } from "./webNote";
 
 export interface ChatSession {
   id: string;
@@ -18,12 +19,15 @@ export interface ChatSession {
   updatedAt: number;
   /** 该会话的上下文范围（每个会话独立记住） */
   contextMode: "note" | "selection" | "vault";
+  /** 联网搜索开关（会话级，opt-in） */
+  webEnabled?: boolean;
   messages: StoredMessage[];
 }
 
-/** 落盘消息 = 对话消息 + 可选的引用角标（重开后照样显示） */
+/** 落盘消息 = 对话消息 + 可选的引用角标 + 可选的联网搜索元数据（重开后照样显示） */
 export interface StoredMessage extends ChatMessage {
   citations?: Citation[];
+  web?: WebSearchMeta;
 }
 
 export interface SessionStoreData {
@@ -66,10 +70,13 @@ export class SessionStore {
             createdAt: Number(s.createdAt) || Date.now(),
             updatedAt: Number(s.updatedAt) || Date.now(),
             contextMode: s.contextMode === "vault" || s.contextMode === "selection" ? s.contextMode : "note",
-            messages: s.messages.filter(
-              (m): m is ChatMessage =>
-                m && (m.role === "user" || m.role === "assistant" || m.role === "system") && typeof m.content === "string",
-            ),
+            webEnabled: s.webEnabled === true,
+            messages: s.messages
+              .filter(
+                (m): m is StoredMessage =>
+                  m && (m.role === "user" || m.role === "assistant" || m.role === "system") && typeof m.content === "string",
+              )
+              .map((m) => ({ ...m, web: sanitizeWeb(m.web) })),
           });
         }
       }
@@ -158,6 +165,15 @@ export class SessionStore {
     return true;
   }
 
+  setWebEnabled(id: string, on: boolean): boolean {
+    const s = this.sessions.get(id);
+    if (!s) return false;
+    s.webEnabled = on;
+    s.updatedAt = Date.now();
+    void this.save();
+    return true;
+  }
+
   clearMessages(id: string): boolean {
     const s = this.sessions.get(id);
     if (!s) return false;
@@ -191,6 +207,7 @@ export class SessionStore {
         messages: s.messages.map((m) => ({
           ...m,
           citations: m.citations?.map((c) => ({ ...c })),
+          web: m.web ? { ...m.web, sources: m.web.sources.map((src) => ({ ...src })) } : undefined,
         })),
       })),
     };
@@ -204,6 +221,33 @@ export class SessionStore {
 
 function defaultId(): string {
   return `s_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+}
+
+/** 落盘是不可信输入：query 须为字符串，sources 逐项校验 title/url，非法丢弃 */
+function sanitizeWeb(value: unknown): WebSearchMeta | undefined {
+  if (!value || typeof value !== "object") return undefined;
+  const w = value as { query?: unknown; provider?: unknown; sources?: unknown; error?: unknown };
+  if (typeof w.query !== "string") return undefined;
+  const sources: WebSource[] = [];
+  if (Array.isArray(w.sources)) {
+    for (const item of w.sources) {
+      if (!item || typeof item !== "object") continue;
+      const src = item as { index?: unknown; title?: unknown; url?: unknown };
+      if (typeof src.title !== "string" || typeof src.url !== "string") continue;
+      sources.push({
+        index: typeof src.index === "number" && Number.isFinite(src.index) ? src.index : sources.length + 1,
+        title: src.title,
+        url: src.url,
+      });
+    }
+  }
+  const meta: WebSearchMeta = {
+    query: w.query,
+    provider: w.provider === "bocha" ? "bocha" : "tavily",
+    sources,
+  };
+  if (typeof w.error === "string") meta.error = w.error;
+  return meta;
 }
 
 /** 列表展示用：有标题用标题（已是会话内容），空标题用占位 + 时间便于区分 */
