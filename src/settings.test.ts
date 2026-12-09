@@ -83,6 +83,29 @@ describe("mergeSettings", () => {
   });
 });
 
+describe("联网搜索设置", () => {
+  it("默认 tavily / 空 key / 5 条（opt-in，绝不预填密钥）", () => {
+    const s = mergeSettings(undefined);
+    expect(s.searchProvider).toBe("tavily");
+    expect(s.searchApiKey).toBe("");
+    expect(s.searchResultCount).toBe(5);
+  });
+
+  it("保留合法值；key 去首尾空白", () => {
+    const s = mergeSettings({ searchProvider: "bocha", searchApiKey: "  k  ", searchResultCount: 8 });
+    expect(s.searchProvider).toBe("bocha");
+    expect(s.searchApiKey).toBe("k");
+    expect(s.searchResultCount).toBe(8);
+  });
+
+  it("非法 provider 回退默认；条数钳制 1..10", () => {
+    expect(mergeSettings({ searchProvider: "google" }).searchProvider).toBe("tavily");
+    expect(mergeSettings({ searchResultCount: 0 }).searchResultCount).toBe(1);
+    expect(mergeSettings({ searchResultCount: 99 }).searchResultCount).toBe(10);
+    expect(mergeSettings({ searchApiKey: 42 }).searchApiKey).toBe("");
+  });
+});
+
 describe("文件夹列表解析", () => {
   it("去空行、去重、去首尾空格", () => {
     expect(parseFolderList(" 日记 \n\n日记\n随笔\n")).toEqual(["日记", "随笔"]);

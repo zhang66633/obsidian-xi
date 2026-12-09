@@ -8,6 +8,7 @@
  */
 
 import type { LangMode } from "./i18n";
+import type { SearchProviderId } from "./core/webSearch";
 
 export interface LingxiSettings {
   /** 界面语言；auto = 跟随 Obsidian locale */
@@ -32,6 +33,10 @@ export interface LingxiSettings {
   contextBudgetTokens: number;
   /** 调试：Obsidian 启动时自动打开侧边栏（真机冒烟测试用） */
   autoOpenSidebar: boolean;
+  /** 联网搜索服务商（opt-in，见 D5）；只发送 AI 生成的搜索词 */
+  searchProvider: SearchProviderId;
+  searchApiKey: string;
+  searchResultCount: number;
 }
 
 export const DEFAULT_SETTINGS: LingxiSettings = {
@@ -49,6 +54,9 @@ export const DEFAULT_SETTINGS: LingxiSettings = {
   similarityThreshold: 0.82,
   contextBudgetTokens: 12000,
   autoOpenSidebar: false,
+  searchProvider: "tavily",
+  searchApiKey: "",
+  searchResultCount: 5,
 };
 
 /** 数值设置的合法区间（设置页与 mergeSettings 共用） */
@@ -59,6 +67,7 @@ export const SETTING_LIMITS = {
   temperature: { min: 0, max: 2 },
   similarityThreshold: { min: 0, max: 1 },
   contextBudgetTokens: { min: 1_000, max: 60_000 },
+  searchResultCount: { min: 1, max: 10 },
 } as const;
 
 export type NumericSettingKey = keyof typeof SETTING_LIMITS;
@@ -165,6 +174,14 @@ export function mergeSettings(loaded: unknown): LingxiSettings {
       SETTING_LIMITS.contextBudgetTokens.max,
     ),
     autoOpenSidebar: asBoolean(l.autoOpenSidebar, DEFAULT_SETTINGS.autoOpenSidebar),
+    searchProvider: l.searchProvider === "bocha" ? "bocha" : DEFAULT_SETTINGS.searchProvider,
+    searchApiKey: typeof l.searchApiKey === "string" ? l.searchApiKey.trim() : "",
+    searchResultCount: asIntInRange(
+      l.searchResultCount,
+      DEFAULT_SETTINGS.searchResultCount,
+      SETTING_LIMITS.searchResultCount.min,
+      SETTING_LIMITS.searchResultCount.max,
+    ),
   };
 }
 
