@@ -461,8 +461,13 @@ export class ChatView extends ItemView {
     box.createDiv({ cls: "lingxi-citations-title", text: this.plugin.t("web.sources") });
     const list = box.createDiv({ cls: "lingxi-web-sources" });
     for (const s of web.sources) {
-      const chip = list.createEl("button", { cls: "lingxi-web-source", text: `[W${s.index}] ${s.title}` });
+      const chip = list.createEl("button", { cls: "lingxi-web-source" });
       chip.setAttribute("title", s.url);
+      chip.createSpan({ cls: "lingxi-web-source-index", text: `[W${s.index}]` });
+      const body = chip.createSpan({ cls: "lingxi-web-source-body" });
+      body.createSpan({ cls: "lingxi-web-source-title", text: s.title });
+      const host = hostnameOf(s.url);
+      if (host !== "") body.createSpan({ cls: "lingxi-web-source-host", text: host });
       chip.addEventListener("click", () => window.open(s.url));
     }
   }
@@ -782,5 +787,13 @@ export class ChatView extends ItemView {
   async onClose(): Promise<void> {
     this.clearStatusTimer();
     this.contentEl.empty();
+  }
+}
+
+function hostnameOf(url: string): string {
+  try {
+    return new URL(url).hostname.replace(/^www\./, "");
+  } catch {
+    return "";
   }
 }
