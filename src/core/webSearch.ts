@@ -9,7 +9,7 @@
 import { buildHeaders } from "./llm";
 import type { Transport } from "./llm";
 
-export type SearchProviderId = "tavily" | "bocha";
+export type SearchProviderId = "tavily" | "bocha" | "deepseek";
 
 export interface SearchResult {
   title: string;
@@ -49,6 +49,13 @@ export function buildSearchRequest(
       body: { query, count, summary: true, freshness: "noLimit" },
     };
   }
+  if (provider === "deepseek") {
+    return {
+      url: "https://api.deepseek.com/v1/tools/search",
+      headers: buildHeaders(apiKey),
+      body: { query, count, need_content: false },
+    };
+  }
   return {
     url: "https://api.tavily.com/search",
     headers: buildHeaders(apiKey),
@@ -74,6 +81,12 @@ function rawItems(provider: SearchProviderId, json: unknown): RawItem[] {
   }
   const results = (json as { results?: unknown }).results;
   if (!Array.isArray(results)) return [];
+  if (provider === "deepseek") {
+    return results.map((item) => {
+      const it = (item ?? {}) as { title?: unknown; url?: unknown; summary?: unknown; snippet?: unknown };
+      return { title: it.title, url: it.url, snippet: it.summary || it.snippet };
+    });
+  }
   return results.map((item) => {
     const it = (item ?? {}) as { title?: unknown; url?: unknown; content?: unknown };
     return { title: it.title, url: it.url, snippet: it.content };
@@ -98,8 +111,8 @@ export function normalizeSearchResults(provider: SearchProviderId, json: unknown
 
 function errorMessageFromPayload(json: unknown): string | undefined {
   if (!json || typeof json !== "object") return undefined;
-  const obj = json as { detail?: unknown; message?: unknown; msg?: unknown };
-  for (const value of [obj.detail, obj.message, obj.msg]) {
+  const obj = json as { detail?: unknown; message?: unknown; msg?: unknown; error?: { message?: unknown } };
+  for (const value of [obj.detail, obj.message, obj.msg, obj.error?.message]) {
     if (typeof value === "string" && value !== "") return value;
   }
   return undefined;

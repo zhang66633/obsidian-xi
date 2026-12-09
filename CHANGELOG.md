@@ -9,13 +9,14 @@ versioning follows [Semantic Versioning](https://semver.org/).
 ### Added
 
 - **Web research in Chat (opt-in)**: a per-session “Web” toggle. When on, Xi turns your question
-  plus note context into a search query, searches via Tavily or Bocha (your own API key), and
-  answers with clickable `[W1]` web sources. Missing key, search failure, or zero results all
-  degrade gracefully to a normal answer.
+  plus note context into a search query, searches via Tavily, Bocha, or DeepSeek Search (your own
+  API key), and answers with clickable `[W1]` web sources. Missing key, search failure, or zero
+  results all degrade gracefully to a normal answer.
 - Every assistant answer can be **inserted into the current note** or **saved as a research note**
   (`xi-web-*.md` with `created` / `source` / `web_sources` frontmatter and a backlink to the
   original note). Both go through an editable preview first; the original note is never modified.
-- Settings group **Web search**: provider (Tavily / Bocha), search API key, results per search (1–10).
+- Settings group **Web search**: provider (Tavily / Bocha / DeepSeek Search), search API key,
+  results per search (1–10).
 
 ### Internal
 

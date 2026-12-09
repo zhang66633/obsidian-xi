@@ -152,6 +152,7 @@ export class LingxiSettingTab extends PluginSettingTab {
               options: {
                 tavily: "Tavily",
                 bocha: "博查 Bocha",
+                deepseek: "DeepSeek Search",
               },
             },
           },

@@ -243,7 +243,7 @@ function sanitizeWeb(value: unknown): WebSearchMeta | undefined {
   }
   const meta: WebSearchMeta = {
     query: w.query,
-    provider: w.provider === "bocha" ? "bocha" : "tavily",
+    provider: w.provider === "bocha" || w.provider === "deepseek" ? w.provider : "tavily",
     sources,
   };
   if (typeof w.error === "string") meta.error = w.error;

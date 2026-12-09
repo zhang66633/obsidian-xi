@@ -174,7 +174,10 @@ export function mergeSettings(loaded: unknown): LingxiSettings {
       SETTING_LIMITS.contextBudgetTokens.max,
     ),
     autoOpenSidebar: asBoolean(l.autoOpenSidebar, DEFAULT_SETTINGS.autoOpenSidebar),
-    searchProvider: l.searchProvider === "bocha" ? "bocha" : DEFAULT_SETTINGS.searchProvider,
+    searchProvider:
+      l.searchProvider === "bocha" || l.searchProvider === "deepseek"
+        ? l.searchProvider
+        : DEFAULT_SETTINGS.searchProvider,
     searchApiKey: typeof l.searchApiKey === "string" ? l.searchApiKey.trim() : "",
     searchResultCount: asIntInRange(
       l.searchResultCount,

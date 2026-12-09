@@ -16,6 +16,13 @@ describe("buildSearchRequest", () => {
     expect(req.headers["Authorization"]).toBe("Bearer key-b");
     expect(req.body).toEqual({ query: "注意力 训练", count: 8, summary: true, freshness: "noLimit" });
   });
+
+  it("DeepSeek：URL / Bearer / body 字段（need_content=false 省 token）", () => {
+    const req = buildSearchRequest("deepseek", "key-d", "注意力 训练", 5);
+    expect(req.url).toBe("https://api.deepseek.com/v1/tools/search");
+    expect(req.headers["Authorization"]).toBe("Bearer key-d");
+    expect(req.body).toEqual({ query: "注意力 训练", count: 5, need_content: false });
+  });
 });
 
 describe("normalizeSearchResults", () => {
@@ -53,6 +60,20 @@ describe("normalizeSearchResults", () => {
   it("Bocha：data.webPages 缺失 → 空数组不抛错", () => {
     expect(normalizeSearchResults("bocha", { code: 200, data: {} })).toEqual([]);
     expect(normalizeSearchResults("bocha", null)).toEqual([]);
+  });
+
+  it("DeepSeek：results[].{title,url,summary||snippet}，空 summary 回退 snippet", () => {
+    const json = {
+      results: [
+        { title: "D1", url: "https://a", summary: "长摘要", snippet: "短摘要", rerank_score: 2.4 },
+        { title: "D2", url: "https://b", summary: "", snippet: "只有短摘要" },
+      ],
+    };
+    expect(normalizeSearchResults("deepseek", json)).toEqual([
+      { title: "D1", url: "https://a", snippet: "长摘要" },
+      { title: "D2", url: "https://b", snippet: "只有短摘要" },
+    ]);
+    expect(normalizeSearchResults("deepseek", { results: [] })).toEqual([]);
   });
 
   it("过滤缺 url/title 项、按 url 去重、摘要截 300 字", () => {
@@ -132,5 +153,20 @@ describe("webSearch", () => {
       },
     };
     await expect(webSearch(transport, { provider: "tavily", apiKey: "k", count: 5 }, "q")).rejects.toThrow("HTTP 500");
+  });
+
+  it("DeepSeek 402：OpenAI 嵌套 error.message 也能取出", async () => {
+    const transport: Transport = {
+      async postJson() {
+        return {
+          status: 402,
+          ok: false,
+          json: { error: { message: "Insufficient Balance", type: "invalid_request_error", param: null } },
+        };
+      },
+    };
+    await expect(webSearch(transport, { provider: "deepseek", apiKey: "k", count: 5 }, "q")).rejects.toThrow(
+      "Insufficient Balance",
+    );
   });
 });

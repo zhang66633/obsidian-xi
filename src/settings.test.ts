@@ -96,6 +96,7 @@ describe("联网搜索设置", () => {
     expect(s.searchProvider).toBe("bocha");
     expect(s.searchApiKey).toBe("k");
     expect(s.searchResultCount).toBe(8);
+    expect(mergeSettings({ searchProvider: "deepseek" }).searchProvider).toBe("deepseek");
   });
 
   it("非法 provider 回退默认；条数钳制 1..10", () => {
