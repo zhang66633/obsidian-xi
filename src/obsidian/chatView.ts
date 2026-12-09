@@ -15,10 +15,16 @@ import { estimateTokens } from "../core/rag";
 import { fitHistory } from "../core/chatBudget";
 import { sessionLabel } from "../core/sessions";
 import { anatomyToMarkdown, runAnatomy } from "../core/anatomy";
+import { runSearchQuery } from "../core/searchQuery";
+import { webSearch } from "../core/webSearch";
+import { buildInsertText, buildWebContextBlock, buildWebNoteBody, toWebSources } from "../core/webNote";
+import type { WebSearchMeta } from "../core/webNote";
 import { OrganizePanel } from "./organizePanel";
 import { IntegratePanel } from "./integratePanel";
 import { RenameModal } from "./renameModal";
 import { ConfirmModal } from "./confirmModal";
+import { InsertPreviewModal } from "./insertPreviewModal";
+import { createXiNote } from "./noteSave";
 
 export const CHAT_VIEW_TYPE = "xi-chat-view";
 
@@ -46,6 +52,7 @@ export class ChatView extends ItemView {
   private footerEl: HTMLElement | null = null;
   private sessionBarEl: HTMLElement | null = null;
   private sessionSelect: HTMLSelectElement | null = null;
+  private webToggleBtn: HTMLButtonElement | null = null;
   private tabsBtn: Record<Tab, HTMLElement> | null = null;
 
   constructor(leaf: WorkspaceLeaf, plugin: LingxiPlugin) {
@@ -298,6 +305,16 @@ export class ChatView extends ItemView {
       if (s) this.plugin.sessions.setContextMode(s.id, mode);
     });
 
+    const webBtn = row.createEl("button", { cls: "lingxi-web-toggle", text: this.plugin.t("web.toggle") });
+    webBtn.addEventListener("click", () => {
+      const s = this.plugin.sessions.active;
+      if (!s) return;
+      this.plugin.sessions.setWebEnabled(s.id, s.webEnabled !== true);
+      this.syncWebToggle();
+    });
+    this.webToggleBtn = webBtn;
+    this.syncWebToggle();
+
     const inputRow = footer.createDiv({ cls: "lingxi-input-row" });
     const input = inputRow.createEl("textarea", { cls: "lingxi-input" });
     input.setAttribute("rows", "2");
@@ -329,8 +346,21 @@ export class ChatView extends ItemView {
     this.bodyEl = null;
     this.footerEl = null;
     this.sessionBarEl = null;
+    this.webToggleBtn = null;
     this.tabsBtn = null;
     void this.onOpen();
+  }
+
+  /** 联网开关的视觉状态：未配搜索 key 时禁用（双保险，onSend 里还会再查一次） */
+  private syncWebToggle(): void {
+    const btn = this.webToggleBtn;
+    if (!btn) return;
+    const hasKey = this.plugin.settings.searchApiKey.trim() !== "";
+    const on = hasKey && this.plugin.sessions.active?.webEnabled === true;
+    btn.toggleClass("is-active", on);
+    btn.disabled = !hasKey;
+    btn.setAttribute("aria-pressed", String(on));
+    btn.setAttribute("title", this.plugin.t(hasKey ? "web.toggle.title" : "web.noKey"));
   }
 
   private renderBody(): void {
@@ -353,8 +383,9 @@ export class ChatView extends ItemView {
       this.renderEmptyState();
     }
     for (const m of session.messages) {
-      this.appendMessageEl(m.role, m.content, m.citations);
+      this.appendMessageEl(m.role, m.content, m.citations, m.web);
     }
+    this.syncWebToggle();
     this.scrollToBottom();
   }
 
@@ -365,7 +396,7 @@ export class ChatView extends ItemView {
     box.createDiv({ cls: "lingxi-empty-desc", text: this.plugin.t("chat.empty.desc") });
   }
 
-  private appendMessageEl(role: ChatMessage["role"], content: string, citations?: Citation[]): void {
+  private appendMessageEl(role: ChatMessage["role"], content: string, citations?: Citation[], web?: WebSearchMeta): void {
     if (!this.messagesEl) return;
     // 首条消息到达时把「开始对话」空状态移除，否则它会一直挂在消息上方
     this.messagesEl.querySelector(".lingxi-empty")?.remove();
@@ -386,16 +417,19 @@ export class ChatView extends ItemView {
       void MarkdownRenderer.render(this.app, content, textEl, sourcePath, this).then(() => {
         this.scrollToBottom();
       });
-      this.renderMessageActions(bubble, content);
+      this.renderMessageActions(bubble, content, web);
     }
 
     if (!isUser && citations && citations.length > 0) {
       this.renderCitations(bubble, citations);
     }
+    if (!isUser && web) {
+      this.renderWebMeta(bubble, web);
+    }
     this.scrollToBottom();
   }
 
-  private renderMessageActions(bubble: HTMLElement, content: string): void {
+  private renderMessageActions(bubble: HTMLElement, content: string, web?: WebSearchMeta): void {
     const actions = bubble.createDiv({ cls: "lingxi-msg-actions" });
     const copy = actions.createEl("button", { cls: "lingxi-msg-copy" });
     setIcon(copy, "copy");
@@ -404,6 +438,90 @@ export class ChatView extends ItemView {
     copy.addEventListener("click", () => {
       void this.copyText(content);
     });
+
+    const insert = actions.createEl("button", { cls: "lingxi-msg-copy" });
+    setIcon(insert, "clipboard-paste");
+    insert.setAttribute("aria-label", this.plugin.t("web.insert"));
+    insert.setAttribute("title", this.plugin.t("web.insert"));
+    insert.addEventListener("click", () => this.insertAnswer(content, web));
+
+    const save = actions.createEl("button", { cls: "lingxi-msg-copy" });
+    setIcon(save, "file-plus");
+    save.setAttribute("aria-label", this.plugin.t("web.saveNote"));
+    save.setAttribute("title", this.plugin.t("web.saveNote"));
+    save.addEventListener("click", () => this.saveAnswerAsNote(content, web));
+  }
+
+  /** 联网元数据：搜索词 + 降级说明 + 网页来源外链（随消息持久化，重开仍在） */
+  private renderWebMeta(bubble: HTMLElement, web: WebSearchMeta): void {
+    const box = bubble.createDiv({ cls: "lingxi-web-meta" });
+    box.createDiv({ cls: "lingxi-web-query", text: this.plugin.t("web.query", { query: web.query }) });
+    if (web.error) box.createDiv({ cls: "lingxi-web-query", text: web.error });
+    if (web.sources.length === 0) return;
+    box.createDiv({ cls: "lingxi-citations-title", text: this.plugin.t("web.sources") });
+    const list = box.createDiv({ cls: "lingxi-web-sources" });
+    for (const s of web.sources) {
+      const chip = list.createEl("button", { cls: "lingxi-web-source", text: `[W${s.index}] ${s.title}` });
+      chip.setAttribute("title", s.url);
+      chip.addEventListener("click", () => window.open(s.url));
+    }
+  }
+
+  /** 审阅后插入当前笔记光标处（D4：确认才写） */
+  private insertAnswer(content: string, web?: WebSearchMeta): void {
+    const text = buildInsertText(content, web?.sources ?? [], this.plugin.i18n.current);
+    new InsertPreviewModal(this.app, {
+      title: this.plugin.t("web.insert.title"),
+      initialText: text,
+      confirmText: this.plugin.t("web.insert.confirm"),
+      cancelText: this.plugin.t("common.cancel"),
+      onConfirm: (edited) => {
+        if (edited.trim() === "") return;
+        const editor = this.app.workspace.activeEditor?.editor;
+        if (!editor) {
+          new Notice(this.plugin.t("organize.noNote"));
+          return;
+        }
+        editor.replaceSelection(edited);
+        new Notice(this.plugin.t("web.inserted"));
+      },
+    }).open();
+  }
+
+  /** 审阅后存为独立资料笔记：frontmatter 双链原笔记 + 网页来源，不改原笔记 */
+  private saveAnswerAsNote(content: string, web?: WebSearchMeta): void {
+    const sourcePath = this.app.workspace.getActiveFile()?.path ?? "";
+    const body = buildWebNoteBody(content, web?.query ?? "", web?.sources ?? [], sourcePath, this.plugin.i18n.current);
+    new InsertPreviewModal(this.app, {
+      title: this.plugin.t("web.saveNote.title"),
+      initialText: body,
+      confirmText: this.plugin.t("web.saveNote.confirm"),
+      cancelText: this.plugin.t("common.cancel"),
+      onConfirm: (edited) => {
+        void (async () => {
+          if (edited.trim() === "") {
+            new Notice(this.plugin.t("integrate.empty"));
+            return;
+          }
+          try {
+            const fm = [`created: ${new Date().toISOString()}`];
+            if (sourcePath !== "") {
+              fm.push("source:", `  - ${JSON.stringify(`[[${sourcePath.replace(/\.md$/, "")}]]`)}`);
+            }
+            const sources = web?.sources ?? [];
+            if (sources.length > 0) {
+              fm.push("web_sources:");
+              for (const s of sources) fm.push(`  - ${JSON.stringify(s.url)}`);
+            }
+            await createXiNote(this.plugin, "web", fm, edited);
+            new Notice(this.plugin.t("web.created"));
+          } catch (err) {
+            const msg = err instanceof Error ? err.message : String(err);
+            new Notice(`${this.plugin.t("chat.failed")}: ${msg}`);
+          }
+        })();
+      },
+    }).open();
   }
 
   private async copyText(text: string): Promise<void> {
@@ -499,11 +617,11 @@ export class ChatView extends ItemView {
     this.renderSessionBar();
   }
 
-  private showAssistantTurn(sessionId: string, text: string, citations?: Citation[]): void {
+  private showAssistantTurn(sessionId: string, text: string, citations?: Citation[], web?: WebSearchMeta): void {
     if (this.plugin.sessions.active?.id !== sessionId) return;
     const wasChat = this.activeTab === "chat";
     this.ensureChatTab();
-    if (wasChat) this.appendMessageEl("assistant", text, citations);
+    if (wasChat) this.appendMessageEl("assistant", text, citations, web);
     this.renderSessionBar();
   }
 
@@ -555,21 +673,73 @@ export class ChatView extends ItemView {
       return;
     }
     if (this.inputEl) this.inputEl.value = "";
-    await this.runTurn(question, context.block, context.citations);
+    const webOn = this.activeSession().webEnabled === true;
+    await this.runTurn(question, context.block, context.citations, webOn);
   }
 
-  private async runTurn(question: string, contextBlock: string, citations: Citation[]): Promise<void> {
+  /** 联网搜索管线：生成搜索词 → 搜索 → 上下文块 + 元数据。任何失败都降级，不挡回答 */
+  private async collectWebContext(
+    question: string,
+    contextBlock: string,
+  ): Promise<{ block: string; meta: WebSearchMeta }> {
+    const settings = this.plugin.settings;
+    const lang = this.plugin.i18n.current;
+    const query = await runSearchQuery(
+      this.plugin.transport,
+      {
+        baseUrl: settings.baseUrl,
+        apiKey: settings.apiKey,
+        chatModel: settings.chatModel,
+        language: lang,
+        maxOutputTokens: settings.maxOutputTokens,
+      },
+      question,
+      contextBlock,
+    );
+    const base: WebSearchMeta = { query, provider: settings.searchProvider, sources: [] };
+    try {
+      const results = await webSearch(
+        this.plugin.transport,
+        { provider: settings.searchProvider, apiKey: settings.searchApiKey, count: settings.searchResultCount },
+        query,
+      );
+      if (results.length === 0) {
+        const msg = this.plugin.t("web.noResults");
+        new Notice(msg);
+        return { block: "", meta: { ...base, error: msg } };
+      }
+      return { block: buildWebContextBlock(results, lang), meta: { ...base, sources: toWebSources(results) } };
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      new Notice(this.plugin.t("web.failed", { msg }));
+      return { block: "", meta: { ...base, error: msg } };
+    }
+  }
+
+  private async runTurn(question: string, contextBlock: string, citations: Citation[], web = false): Promise<void> {
     const settings = this.plugin.settings;
     const session = this.plugin.sessions.ensureActive(this.contextMode);
     this.plugin.sessions.append(session.id, { role: "user", content: question });
     this.showUserTurn(question);
-    this.setBusy(true, this.plugin.t("chat.thinking"));
+    this.setBusy(true, this.plugin.t(web ? "web.searching" : "chat.thinking"));
 
     let trimmed = 0;
     let status = "";
+    let webMeta: WebSearchMeta | undefined;
     try {
+      let block = contextBlock;
+      if (web) {
+        if (settings.searchApiKey.trim() === "") {
+          new Notice(this.plugin.t("web.noKey"));
+        } else {
+          const outcome = await this.collectWebContext(question, contextBlock);
+          block += outcome.block;
+          webMeta = outcome.meta;
+        }
+        this.setBusy(true, this.plugin.t("chat.thinking"));
+      }
       const system = this.plugin.systemPrompt();
-      const userContent = `${question}${contextBlock}`;
+      const userContent = `${question}${block}`;
       const fixed = estimateTokens(system) + estimateTokens(userContent) + 64;
       if (fixed > settings.maxInputTokens) throw new Error(this.plugin.t("chat.contextTooLarge"));
       const fit = fitHistory(session.messages.slice(0, -1), {
@@ -593,8 +763,8 @@ export class ChatView extends ItemView {
         { temperature: settings.temperature, maxTokens: settings.maxOutputTokens },
       );
       const answer = reply.text;
-      this.plugin.sessions.append(session.id, { role: "assistant", content: answer, citations });
-      this.showAssistantTurn(session.id, answer, citations);
+      this.plugin.sessions.append(session.id, { role: "assistant", content: answer, citations, web: webMeta });
+      this.showAssistantTurn(session.id, answer, citations, webMeta);
       if (reply.finishReason === "length") {
         status = this.plugin.t("chat.truncated");
       } else if (trimmed > 0) {
