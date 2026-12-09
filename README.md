@@ -19,7 +19,7 @@ One sidebar, three tabs:
 
 | Tab | Tools | Writes to your notes? |
 |---|---|---|
-| **Chat** | Multi-session chat (new / switch / rename / delete, survives restarts); vault-wide Q&A with clickable `[1][2]` citation chips; ask about the current note or a selection; one-click note anatomy (summary / key concepts / open questions); Markdown answers with a copy button | No |
+| **Chat** | Multi-session chat (new / switch / rename / delete, survives restarts); vault-wide Q&A with clickable `[1][2]` citation chips; ask about the current note or a selection; one-click note anatomy (summary / key concepts / open questions); Markdown answers with a copy button; optional per-session **Web search** toggle — Xi turns your question + note into a search query (Tavily / Bocha), answers with clickable `[W1]` web sources, and any answer can be inserted into the note or saved as a research note after an editable review | Only after you confirm an insert / save |
 | **Organize** | Index health banner (sync/rebuild), related notes with heading + snippet + score, semantic search result cards, tag suggestions with current tags and batch apply, near-duplicate detection with open-both/copy actions | Tags only — automatically inside whitelisted folders, one click elsewhere |
 | **Integrate** | Note picker with selected counter / select-all / clear, compare 2–10 notes (consensus / divergence / complementary), editable merge draft with per-point sources, knowledge-gap analysis with retrieved-context count, raw-model fallback when JSON parsing fails | Only when you click “create note” |
 
@@ -60,14 +60,18 @@ UI strings are fully bilingual — switch in the sidebar header or in settings (
 
 ## Privacy and network use
 
-- Notes are sent **only** to the endpoint you configure. There is no third-party service,
-  no telemetry, no ads, and no account.
+- Notes are sent **only** to the endpoint you configure. There is no telemetry, no ads, and no account.
+- **Web search is opt-in** (off by default). When enabled, only the AI-generated search query is
+  sent to the search provider you choose (Tavily or Bocha) using your own API key — never your
+  note content. Answers carry clickable source links.
 - The API key is stored locally in `.obsidian/plugins/xi-qwen/data.json`; it never leaves your
   machine except in requests to your endpoint.
 - The embedding index and chat sessions are cached locally in the plugin folder
   (`cache.json`, `sessions.json`). Deleting them is safe; the index rebuilds.
 - The plugin never edits notes silently. Outside whitelisted folders every tag change is a
-  suggestion you apply yourself; comparison/merge notes are created only when you click the button.
+  suggestion you apply yourself; comparison/merge notes are created only when you click the button;
+  inserting an answer into a note or saving it as a research note always goes through an editable
+  preview first.
 - No files outside the vault are accessed.
 
 ## What's new in 0.6.0
@@ -154,6 +158,8 @@ MIT © Zhe
 - **对话**：多会话管理（新建/切换/重命名/删除，重启后恢复，每个会话记住自己的上下文范围）；
   全库问答带可点击的 `[1][2]` 引用角标；也可以问当前笔记、解释选中文字，
   或一键做「笔记解剖」（摘要 / 关键概念 / 待解问题）。回答按 Markdown 渲染，可一键复制。
+  可选的会话级「联网」开关：AI 根据问题与当前笔记生成搜索词，经 Tavily/博查搜索资料，
+  回答带可点击的 `[W1]` 网页来源；任何回答都可经可编辑预览后插入当前笔记，或存为独立资料笔记。
 - **整理**：顶部显示索引健康度（篇/块/向量，可同步或重建）；相关笔记与语义搜索返回带
   标题、摘要和分数的卡片；标签建议显示当前标签并支持批量应用；近似重复对可一键打开两篇/
   复制路径。
@@ -162,8 +168,11 @@ MIT © Zhe
   模型不按 JSON 输出时展示原文并可保存。
 
 **隐私与联网**：笔记只会发送到你亲自配置的接口；无遥测、无账号、无广告。
+联网搜索为可选开关（默认关闭）：开启后仅把 AI 生成的搜索词发送给你选择的搜索服务商
+（Tavily/博查，用你自己的 API Key），笔记全文不外发，回答附网页来源链接。
 API Key 保存在本机插件目录的 `data.json`，索引与会话缓存在同目录，删掉可重建。
-白名单外的任何改动都只是建议，点一下才写入；对比/合并笔记只有点「创建」才会落盘。
+白名单外的任何改动都只是建议，点一下才写入；对比/合并笔记只有点「创建」才会落盘；
+回答插入笔记/存为资料笔记都先经可编辑预览确认。
 
 **安装**：社区目录搜索 **Xi Qwen**；或把 `main.js` / `manifest.json` / `styles.css`
 拷进 `<你的库>/.obsidian/plugins/xi-qwen/` 后启用。
